@@ -9,12 +9,12 @@ This project demonstrates practical Data Engineering concepts such as CSV ingest
 - **CSV Ingestion:** Reads transaction records using Python's `csv.DictReader`.
 - **Schema Validation:** Validates required columns and detects missing or duplicate CSV headers.
 - **Structural Validation:** Detects records with missing or extra fields.
-- **Data Cleaning:** Removes unnecessary whitespace and normalizes transaction IDs and company names.
+- **Data Cleaning:** Removes unnecessary whitespace and normalizes transaction IDs and company names for comparison.
 - **Transaction Validation:** Validates transaction IDs, company names, and transaction amounts.
 - **Financial Accuracy:** Uses Python's `Decimal` for accurate financial calculations.
-- **Duplicate Detection:** Identifies exact duplicate transactions.
-- **Conflict Detection:** Identifies conflicting transaction IDs and excludes affected records from the final report.
-- **Data Aggregation:** Calculates company-wise transaction totals, counts, and averages.
+- **Duplicate Detection:** Identifies repeated transactions using normalized transaction IDs and compares company names and amounts to detect exact duplicates.
+- **Conflict Detection:** Identifies transaction IDs associated with different company names or amounts and excludes all valid records associated with those conflicted IDs from the final report.
+- **Company-wise Aggregation:** Groups company names case-insensitively while preserving the first encountered display name.
 - **Logging and Error Handling:** Tracks pipeline events, warnings, CSV parsing errors, and report-writing failures.
 - **Record Reconciliation:** Ensures every received record is accounted for before generating the final report.
 - **CSV Report Generation:** Exports company-wise summary reports in CSV format.
@@ -27,7 +27,7 @@ transaction-data-pipeline/
 │
 ├── read_csv.py              # Main data processing pipeline
 ├── transactions.csv         # Input transaction data
-├── company_report.csv       # Generated company-wise report
+├── company_report.csv       # Generated output report
 ├── README.md                # Project documentation
 ├── .gitignore               # Git ignored files and directories
 │
@@ -52,19 +52,26 @@ transaction-data-pipeline/
 
 ## How to Run
 
-1. Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/pranavbairollu/transaction-data-pipeline.git
 ```
 
-2. Navigate into the project directory:
+### 2. Navigate into the project directory
 
 ```bash
 cd transaction-data-pipeline
 ```
 
-3. Run the pipeline:
+### 3. Create and activate a virtual environment (Windows)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 4. Run the pipeline
 
 ```bash
 python read_csv.py
@@ -99,6 +106,8 @@ The automated tests cover:
 - Invalid, negative, and non-finite amounts.
 - Zero-value transactions.
 - Duplicate and conflicting transaction IDs.
+- Case-insensitive transaction ID matching.
+- Case-insensitive company aggregation.
 - Missing and extra CSV fields.
 - Duplicate and missing CSV headers.
 - Malformed CSV syntax.
@@ -109,7 +118,16 @@ The automated tests cover:
 
 ## Sample Output
 
-For the sample transaction data, the pipeline generates the following company-wise summary:
+For the sample transaction data:
+
+```csv
+transaction_id,company,amount
+T301,Amazon,50
+T302,Flipkart,200
+T303,Amazon,100
+```
+
+The pipeline generates the following company-wise summary:
 
 | Company | Total | Count | Average |
 |---|---:|---:|---:|
@@ -135,11 +153,11 @@ The pipeline handles different data-quality issues:
 | Invalid or negative amounts | Rejects the record |
 | Non-finite amounts | Rejects the record |
 | Zero-value amounts | Accepted as valid |
-| Exact duplicate transactions | Counts repeated identical transactions and includes the transaction only once if its ID has no conflict |
+| Exact duplicate transactions | Retains one occurrence for reporting and tracks repeated records separately |
 | Conflicting transaction IDs | Excludes all valid records associated with the conflicting ID |
 | Reconciliation failures | Stops report generation |
 
-Record reconciliation ensures that every received record is accounted for through validation rejections, post-validation exclusions, or valid transactions.
+Record reconciliation ensures that every received record is accounted for through structural or validation rejections, post-validation exclusions, or valid transactions.
 
 ## Learning Outcomes
 
