@@ -588,7 +588,8 @@ class TestTransactionPipeline(unittest.TestCase):
                 1,        # records_received
                 0,        # valid_transactions
                 0,        # invalid_record_types
-                0         # final_exact_duplicate_records
+                0,        # final_exact_duplicate_records
+                []        # loadable_transactions
             )
 
             with patch(
@@ -619,6 +620,31 @@ class TestTransactionPipeline(unittest.TestCase):
             self.assertEqual(error.exception.code, 1)
             self.assertFalse(report_path.exists())
 
+    def test_loadable_transactions(self):
+        transactions = [
+            {"transaction_id": "T201", "company": "Amazon", "amount": "100"},
+            {"transaction_id": "T201", "company": "Amazon", "amount": "100"},
+            {"transaction_id": "T202", "company": "Flipkart", "amount": "200"},
+            {"transaction_id": "T203", "company": "Amazon", "amount": "300"},
+            {"transaction_id": "T203", "company": "Amazon", "amount": "400"},
+            {"transaction_id": "T204", "company": "Amazon", "amount": "-50"}
+        ]
+
+        result = aggregate_transactions(transactions, len(transactions))
+
+        loadable_transactions = result[12]
+
+        self.assertEqual(len(loadable_transactions), 2)
+
+        self.assertEqual(
+            loadable_transactions[0]["transaction_id"],
+            "t201"
+        )
+
+        self.assertEqual(
+            loadable_transactions[1]["transaction_id"],
+            "t202"
+        )
 
 if __name__ == "__main__":
     unittest.main()

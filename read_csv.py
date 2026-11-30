@@ -1,8 +1,8 @@
-
 import csv
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 import logging
+from db_loader import load_transactions
 
 logging.basicConfig(
     level=logging.INFO,
@@ -140,6 +140,7 @@ def aggregate_transactions(transactions, records_received):
 
     summary = {}
     valid_transactions = 0
+    loadable_transactions = []
 
     for transaction_id, record in valid_transactions_by_id.items():
 
@@ -149,6 +150,12 @@ def aggregate_transactions(transactions, records_received):
         company = record["company"].casefold()
         display_company = record["display_company"]
         amount = record["amount"]
+
+        loadable_transactions.append({
+            "transaction_id": transaction_id,
+            "company": display_company,
+            "amount": amount
+        })
 
         if company in summary:
             summary[company]["total"] += amount
@@ -175,7 +182,8 @@ def aggregate_transactions(transactions, records_received):
         records_received,
         valid_transactions,
         invalid_record_types,
-        final_exact_duplicate_records
+        final_exact_duplicate_records,
+        loadable_transactions
     )
 
 
@@ -286,7 +294,8 @@ def main(csv_path=None, report_path=None):
         records_received,
         valid_transactions,
         invalid_record_types,
-        final_exact_duplicate_records
+        final_exact_duplicate_records,
+        loadable_transactions
     ) = aggregate_transactions(transactions, records_received)
 
     validation_rejected_records = (
@@ -408,6 +417,17 @@ def main(csv_path=None, report_path=None):
         raise SystemExit(1)
 
     logging.info("Company report saved to: %s", report_path)
+
+    if loadable_transactions:
+        inserted_count = load_transactions(loadable_transactions)
+
+        logging.info(
+            "Database load completed: %d new transactions inserted out of %d eligible records",
+            inserted_count,
+            len(loadable_transactions)
+        )
+    else:
+        logging.info("No eligible transactions to load into PostgreSQL")
 
 
 
